@@ -9,7 +9,7 @@ import { LABS, refFor } from '../data/labs.js';
 import { DDX, DDX_CATS, DDX_BY_ID } from '../data/ddx.js';
 import { DRUGS, DRUG_BY_ID, FLUIDS, FREQS, ROUTE_LABEL, O2_DEVICES } from '../data/drugs.js';
 import { DRUG_GROUPS, normJa } from '../data/drugGroups.js';
-import { ROTATIONS, ROTATION_BY_ID, titleOf, unlocksBetween, nextUnlock } from '../data/rotations.js';
+import { ROTATIONS, rotationFor, titleOf, unlocksBetween, nextUnlock } from '../data/rotations.js';
 import { DISEASE_BY_ID } from '../data/diseases/index.js';
 import { COMORB } from '../engine/patient.js';
 import { load, save, resetSave, levelOf, levelProgress } from './store.js';
@@ -70,22 +70,22 @@ function viewTitle() {
   const pr = levelProgress(game.profile.xp);
   const enc = game.enc;
   const nx = nextUnlock(lv);
-  const curRot = ROTATION_BY_ID[game.settings.rotation]?.minLv <= lv ? game.settings.rotation : 'all';
+  const curRot = rotationFor(game.settings.rotation, lv);
   return `<div class="screen">
     <div class="hero"><div class="logo">🩺</div><h1>メディカル・ローテーション</h1>
     <div class="sub">救急外来に来た患者を、あなたの臨床推論で救え</div></div>
     <div class="card">
       <div class="row"><b class="grow">${esc(titleOf(lv))}　レベル ${lv}</b><span class="sub">${game.profile.xp} XP</span></div>
       <div class="xpbar"><i style="width:${Math.round(pr * 100)}%"></i></div>
-      <div class="sub small">ローテーション：${esc((ROTATION_BY_ID[game.settings.rotation]?.minLv <= lv ? ROTATION_BY_ID[game.settings.rotation] : ROTATIONS[0]).name)}｜診療した患者 ${game.profile.cases.length}人</div>
+      <div class="sub small">ローテーション：${esc(curRot.name)}｜診療した患者 ${game.profile.cases.length}人</div>
       ${nx ? `<div class="sub small" style="margin-top:4px">🎁 次のごほうび（レベル${nx.lv}）：${nx.items.map((x) => esc(x.text)).join('、')}</div>` : ''}
     </div>
     ${enc && !enc.ended ? `<button class="btn primary block" data-a="resume">▶ 診療を再開（${esc(enc.patient.name)}さん）</button>` : ''}
     <button class="btn ${enc && !enc.ended ? '' : 'primary'} block" data-a="newcase">🚑 次の患者を呼ぶ</button>
     <div class="card"><b>ローテーション（研修先）</b>
       <div class="sub small">レベルが上がると新しい研修先が選べるようになります。</div>
-      <div class="rotgrid">${ROTATIONS.map((r) => (r.minLv <= lv ? `<button class="rot ${curRot === r.id ? 'on' : ''}" data-a="rotation" data-v="${r.id}"><span class="ic">${r.icon}</span><b>${esc(r.name)}</b><span class="sub small">${r.count}疾患</span></button>` : `<div class="rot locked"><span class="ic">🔒</span><b>${esc(r.name)}</b><span class="sub small">レベル${r.minLv}で解禁</span></div>`)).join('')}</div>
-      <div class="sub small" style="margin-top:4px">${esc(ROTATION_BY_ID[curRot].desc)}</div>
+      <div class="rotgrid">${ROTATIONS.map((r) => (r.minLv <= lv ? `<button class="rot ${curRot.id === r.id ? 'on' : ''}" data-a="rotation" data-v="${r.id}"><span class="ic">${r.icon}</span><b>${esc(r.name)}</b><span class="sub small">${r.count}疾患</span></button>` : `<div class="rot locked"><span class="ic">🔒</span><b>${esc(r.name)}</b><span class="sub small">レベル${r.minLv}で解禁</span></div>`)).join('')}</div>
+      <div class="sub small" style="margin-top:4px">${esc(curRot.desc)}</div>
       ${enc && !enc.ended ? '<div class="sub small">※ 変更は次の患者から反映されます。</div>' : ''}
     </div>
     <div class="card"><b>難易度</b>
@@ -626,8 +626,8 @@ function finishEncounter() {
 function newCase() {
   const seed = (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0;
   const lv = levelOf(game.profile.xp);
-  const rot = ROTATION_BY_ID[game.settings.rotation];
-  game.enc = S.newEncounter({ seed, month: new Date().getMonth() + 1, level: lv, rotation: rot && rot.minLv <= lv ? rot.id : 'all' });
+  const rot = rotationFor(game.settings.rotation, lv);
+  game.enc = S.newEncounter({ seed, month: new Date().getMonth() + 1, level: lv, rotation: rot.id });
   game.enc.mode = game.settings.mode;
   game.enc.hintUse = { l1: 0, l2: 0, l3: 0 };
   ui.tab = 'q'; ui.qcat = 'hpi'; ui.region = 'general'; ui.tcat = 'blood'; ui.sel.clear(); ui.paused = false;
